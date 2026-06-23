@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { useCosmos } from '../state/store';
 import { Starfield } from './Starfield';
 import { Star } from './Star';
@@ -33,14 +34,15 @@ function SystemContents() {
   );
 }
 
-/** Cena 3D do sistema estelar. */
+/** Cena 3D do sistema estelar, com bloom (glow) para estrela e civilizações. */
 export function Scene() {
   return (
     <Canvas
       camera={{ position: [0, 70, 95], fov: 50, near: 0.1, far: 2000 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
-      style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at center, #0a0e1a 0%, #04060d 100%)' }}
+      style={{ position: 'absolute', inset: 0 }}
     >
+      <color attach="background" args={['#04060d']} />
       <Starfield />
       <SystemContents />
       <OrbitControls
@@ -50,6 +52,9 @@ export function Scene() {
         maxPolarAngle={Math.PI / 1.9}
         dampingFactor={0.08}
       />
+      <EffectComposer>
+        <Bloom luminanceThreshold={0.55} luminanceSmoothing={0.32} intensity={0.85} mipmapBlur radius={0.7} />
+      </EffectComposer>
     </Canvas>
   );
 }

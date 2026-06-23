@@ -2,57 +2,57 @@ import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useCosmos } from '../state/store';
-import { PLANET_TYPE_COLOR } from '../sim/habitability';
 import { orbitRadii, planetSize, angularSpeed } from './layout';
+import { createPlanetMaterial, syncPlanetMaterial } from './planetMaterial';
 import type { Planet } from '../sim/types';
 
-/** Um planeta: esfera orbitando, com brilho de vida e anel de civilização. */
+/** Um planeta: superfície por shader, órbita, rotação, anel de civilização. */
 function PlanetMesh({ planet, radius }: { planet: Planet; radius: number }) {
-  const ref = useRef<THREE.Group>(null);
+  const group = useRef<THREE.Group>(null);
+  const surface = useRef<THREE.Mesh>(null);
   const select = useCosmos((s) => s.select);
   const selectedId = useCosmos((s) => s.selectedId);
   const speed = useMemo(() => angularSpeed(radius), [radius]);
   const size = planetSize(planet.radiusEarth);
   const selected = selectedId === planet.id;
 
+  const material = useMemo(() => createPlanetMaterial(planet), [planet.id]);
+  // velocidade de rotação própria (eixo) só estética
+  const spin = useMemo(() => 0.15 + (planet.id % 5) * 0.05, [planet.id]);
+
   useFrame((state) => {
-    if (!ref.current) return;
+    const g = group.current;
+    if (!g) return;
     const a = planet.phase0 + state.clock.elapsedTime * speed;
-    ref.current.position.set(Math.cos(a) * radius, Math.sin(planet.inclination) * radius * 0.15, Math.sin(a) * radius);
+    g.position.set(Math.cos(a) * radius, Math.sin(planet.inclination) * radius * 0.15, Math.sin(a) * radius);
+    if (surface.current) surface.current.rotation.y += spin * 0.01;
+    syncPlanetMaterial(material, planet); // reflete evolução (tipo/civ/atmosfera)
   });
 
-  const color = PLANET_TYPE_COLOR[planet.type];
-  const hasLife = planet.life !== 'nenhuma' && planet.life !== 'extinta';
   const hasCiv = !!planet.civilization;
 
   return (
-    <group ref={ref}>
+    <group ref={group}>
       <mesh
+        ref={surface}
         onClick={(e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); select(planet.id); }}
         onPointerOver={() => (document.body.style.cursor = 'pointer')}
         onPointerOut={() => (document.body.style.cursor = 'auto')}
+        material={material}
       >
-        <sphereGeometry args={[size, 24, 24]} />
-        <meshStandardMaterial
-          color={color}
-          roughness={0.8}
-          metalness={0.1}
-          emissive={hasLife ? new THREE.Color('#0d3') : new THREE.Color('#000')}
-          emissiveIntensity={hasLife ? 0.18 : 0}
-        />
+        <sphereGeometry args={[size, 48, 48]} />
       </mesh>
-      {/* civilização: anel dourado luminoso */}
+      {/* civilização: anel dourado luminoso (brilha com bloom) */}
       {hasCiv && (
         <mesh rotation={[-Math.PI / 2.2, 0, 0]}>
-          <ringGeometry args={[size * 1.4, size * 1.7, 32]} />
-          <meshBasicMaterial color="#ffd86b" transparent opacity={0.85} side={THREE.DoubleSide} toneMapped={false} />
+          <ringGeometry args={[size * 1.45, size * 1.72, 48]} />
+          <meshBasicMaterial color="#ffe08a" transparent opacity={0.9} side={THREE.DoubleSide} toneMapped={false} />
         </mesh>
       )}
-      {/* seleção */}
       {selected && (
         <mesh>
-          <sphereGeometry args={[size * 1.25, 16, 16]} />
-          <meshBasicMaterial color="#ffffff" wireframe transparent opacity={0.4} />
+          <sphereGeometry args={[size * 1.3, 16, 16]} />
+          <meshBasicMaterial color="#ffffff" wireframe transparent opacity={0.35} />
         </mesh>
       )}
     </group>
@@ -61,7 +61,7 @@ function PlanetMesh({ planet, radius }: { planet: Planet; radius: number }) {
 
 export function Planets() {
   const planets = useCosmos((s) => s.planets);
-  useCosmos((s) => s.version); // re-render quando o estado muda
+  useCosmos((s) => s.version);
   const radii = useMemo(() => orbitRadii(planets), [planets]);
   return (
     <group>
