@@ -93,7 +93,11 @@ export const useCosmos = create<CosmosState>((set, get) => ({
   getPlanet: (id) => get().cosmos?.snap.planets.find((p) => p.id === id),
 }));
 
+
+
+/*
 // Acesso ao store no console em desenvolvimento (depuração).
 if (import.meta.env.DEV) {
   (window as unknown as { __cosmos: typeof useCosmos }).__cosmos = useCosmos;
 }
+*/
